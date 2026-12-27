@@ -71,41 +71,87 @@ with left:
     fig = px.bar(city_avg.reset_index(), x="city", y="us_aqi", color="us_aqi",
                  color_continuous_scale="RdYlGn_r", title="Average AQI by city",
                  labels={"us_aqi": "Avg AQI"})
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 with right:
     hourly = df.groupby(["hour", "city"], as_index=False)["us_aqi"].mean()
     fig = px.line(hourly, x="hour", y="us_aqi", color="city", title="Average AQI by hour of day",
                   labels={"us_aqi": "Avg AQI", "hour": "Hour (IST)"})
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 heat = df.pivot_table(index="city", columns="hour", values="us_aqi", aggfunc="mean")
 st.plotly_chart(px.imshow(heat, aspect="auto", color_continuous_scale="RdYlGn_r",
-                          title="Heatmap: city vs hour of day (avg AQI)"), use_container_width=True)
+                          title="Heatmap: city vs hour of day (avg AQI)"), width="stretch")
 
 left, right = st.columns(2)
 with left:
     wk = df.groupby(["city", "day_type"], as_index=False)["us_aqi"].mean()
     st.plotly_chart(px.bar(wk, x="city", y="us_aqi", color="day_type", barmode="group",
-                           title="Weekday vs weekend AQI"), use_container_width=True)
+                           title="Weekday vs weekend AQI"), width="stretch")
 with right:
     daily = df.groupby(["date", "city"], as_index=False)["us_aqi"].mean()
     st.plotly_chart(px.line(daily, x="date", y="us_aqi", color="city", title="Daily average AQI trend"),
-                    use_container_width=True)
+                    width="stretch")
 
 order = ["Good", "Moderate", "Unhealthy for Sensitive", "Unhealthy", "Very Unhealthy", "Hazardous"]
 share = (df.groupby(["city", "category"]).size() / df.groupby("city").size() * 100).reset_index(name="pct")
 st.plotly_chart(px.bar(share, x="city", y="pct", color="category", category_orders={"category": order},
                        title="% of hours in each AQI category", labels={"pct": "% of hours"}),
-                use_container_width=True)
+                width="stretch")
 
-# ---- Auto insights
+# ---- Per-city insights
 st.subheader("🔎 Key insights")
-worst, best = city_avg.index[0], city_avg.index[-1]
-diff = (city_avg.iloc[0] / city_avg.iloc[-1] - 1) * 100
-safe_hours = hour_avg[hour_avg <= 100].index.tolist()
-st.markdown(
-    f"- **{worst}** has the worst air: average AQI is **{diff:.0f}% higher** than {best}.\n"
-    f"- Across selected cities, air is worst around **{hour_avg.idxmax():02d}:00** and best around **{hour_avg.idxmin():02d}:00**.\n"
-    f"- Hours with average AQI ≤ 100 (acceptable for outdoor activity): "
-    f"**{', '.join(f'{h:02d}:00' for h in safe_hours) if safe_hours else 'none'}**."
-)
+
+city_hour = df.groupby(["city", "hour"], as_index=False)["us_aqi"].mean()
+rows = []
+for city, g in city_hour.groupby("city"):
+    worst = g.loc[g["us_aqi"].idxmax()]
+    best = g.loc[g["us_aqi"].idxmin()]
+    city_df = df[df["city"] == city]
+    rows.append({
+        "City": city,
+        "Avg AQI": round(city_df["us_aqi"].mean()),
+        "Category": category(city_df["us_aqi"].mean()),
+        "Worst hour": f"{int(worst['hour']):02d}:00",
+        "Worst-hour AQI": round(worst["us_aqi"]),
+        "Best hour": f"{int(best['hour']):02d}:00",
+        "Best-hour AQI": round(best["us_aqi"]),
+        "Hourly swing": round(worst["us_aqi"] - best["us_aqi"]),
+        "% hours AQI <= 100": round((city_df["us_aqi"] <= 100).mean() * 100),
+    })
+summary = pd.DataFrame(rows).sort_values("Avg AQI", ascending=False).reset_index(drop=True)
+st.dataframe(summary, hide_index=True)
+
+top, bottom = summary.iloc[0], summary.iloc[-1]
+lines = []
+if len(summary) > 1:
+    ratio = top["Avg AQI"] / bottom["Avg AQI"]
+    lines.append(
+        f"**{top['City']}** has the worst air (avg AQI {top['Avg AQI']}, {top['Category']}), "
+        f"about **{ratio:.1f}x** {bottom['City']} (avg AQI {bottom['Avg AQI']}, {bottom['Category']})."
+    )
+    swing = summary.loc[summary["Hourly swing"].idxmax()]
+    lines.append(
+        f"Time of day matters most in **{swing['City']}**: AQI averages {swing['Worst-hour AQI']} around "
+        f"{swing['Worst hour']} but only {swing['Best-hour AQI']} around {swing['Best hour']} "
+        f"(a swing of {swing['Hourly swing']} points)."
+    )
+    flat = summary[summary["Hourly swing"] < 0.10 * summary["Avg AQI"]]["City"].tolist()
+    if flat:
+        lines.append(
+            f"In **{', '.join(flat)}** the hourly swing is under 10% of the average, "
+            "so the city matters far more than the time of day."
+        )
+    most_ok, least_ok = summary.loc[summary["% hours AQI <= 100"].idxmax()], summary.loc[summary["% hours AQI <= 100"].idxmin()]
+    lines.append(
+        f"**{most_ok['City']}** had acceptable air (AQI <= 100) in {most_ok['% hours AQI <= 100']}% of hours; "
+        f"**{least_ok['City']}** in only {least_ok['% hours AQI <= 100']}%."
+    )
+else:
+    r = summary.iloc[0]
+    lines.append(
+        f"**{r['City']}**: avg AQI {r['Avg AQI']} ({r['Category']}). Worst around {r['Worst hour']} "
+        f"(AQI {r['Worst-hour AQI']}), best around {r['Best hour']} (AQI {r['Best-hour AQI']}). "
+        f"Acceptable air (AQI <= 100) in {r['% hours AQI <= 100']}% of hours."
+    )
+st.markdown("\n".join(f"- {l}" for l in lines))
+st.caption("Hours are IST. AQI is the US AQI scale from model data (CAMS), not ground sensors.")
