@@ -3,9 +3,7 @@
 An end-to-end data analytics project: **collect → store → clean → SQL analysis → dashboard → insights**
 using real hourly air-quality data for 6 major Indian cities.
 
-🔗 **Live dashboard:** _add your Streamlit link here_
-
-![Dashboard](images/dashboard.png)
+🔗 **Live dashboard:** [india-aqi-tracker.streamlit.app](https://india-aqi-tracker.streamlit.app)
 
 ## Problem statement
 Air pollution affects daily decisions (when to exercise, commute, open windows). This project answers:
@@ -15,7 +13,7 @@ Air pollution affects daily decisions (when to exercise, commute, open windows).
 4. What share of hours are in each AQI category (Good → Hazardous)?
 
 ## Tech stack
-Python (pandas, requests) · SQLite · SQL (window functions, CTEs) · Streamlit + Plotly · GitHub Actions (automatic daily refresh)
+Python (pandas, requests) · SQLite · SQL (window functions, CTEs) · Streamlit + Plotly · GitHub Actions (daily data refresh workflow)
 
 ## Project structure
 ```
@@ -24,7 +22,6 @@ aqi-tracker/
 ├── src/fetch_data.py        # API -> SQLite pipeline
 ├── src/app.py               # Streamlit dashboard
 ├── sql/queries.sql          # analysis queries
-├── notebooks/               # (optional) EDA notebook
 ├── .github/workflows/       # daily auto-fetch
 └── requirements.txt
 ```
@@ -41,10 +38,12 @@ Data comes from the [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/
 **not** ground sensors, so values can differ from CPCB station readings. AQI is the **US AQI** scale.
 
 ## Key insights
-_Fill these after running the analysis, with real numbers. Examples of the format:_
-- Delhi's average AQI is **X% higher** than Bengaluru's over the last 30 days.
-- AQI peaks around **HH:00** and is lowest around **HH:00**.
-- Weekend AQI is **X%** lower/higher than weekdays in <city>.
+Data: hourly US AQI for 6 Indian cities, 27 Nov to 27 Dec 2026 (31 days).
+
+- Delhi's average AQI was 214 (Very Unhealthy), about 2.5x Bengaluru's 84 (Moderate).
+- Delhi had acceptable air (AQI <= 100) in 0% of hours; Bengaluru in 90%.
+- Time of day matters most in Mumbai: AQI averaged 187 around 19:00 vs 144 around 12:00 (a 43-point swing).
+- In Delhi, Kolkata, Pune, Chennai and Bengaluru the hourly swing is under 10% of the average, so the city matters far more than the time of day.
 
 ## Data cleaning steps
 - Dropped rows with missing AQI; checked missing values per city (`sql/queries.sql`, query 1)
@@ -57,4 +56,4 @@ _Fill these after running the analysis, with real numbers. Examples of the forma
 - Simple AQI forecasting model
 
 ## Author
-Shubham · [LinkedIn](#) · [GitHub](#)
+Shubham · [LinkedIn](https://www.linkedin.com/in/shubhamvst/) · [GitHub](https://github.com/shubhampvt)
